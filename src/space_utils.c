@@ -618,6 +618,13 @@ double sdb2angular (int n1, int n2)
 
 // Returns the SDB # of a dbref, if it's a space object,returns 0 if it's not.
 // note: only works on /loaded/ space objects.
+/* Remembers which sdb slot each dbref was last found in, so dbref2sdb()
+ * doesn't have to search the whole space database every time. An entry is
+ * only a guess: it's checked against sdb[] before it's used, and if the
+ * object has moved or gone we fall back on the search. */
+static int *sdb_cache = NULL;
+static int sdb_cache_size = 0;
+
 int dbref2sdb(dbref x)
 {
 	register int i = 0;
@@ -625,13 +632,34 @@ int dbref2sdb(dbref x)
 	if (!GoodObject(x))
 		return 0;
 
-	for (i = MIN_SPACE_OBJECTS; i <= max_space_objects; ++i) {
-		if (sdb[i].structure.type) 
-			if (sdb[i].object == x)
+	if (x < sdb_cache_size) {
+		i = sdb_cache[x];
+		if (i >= MIN_SPACE_OBJECTS && i <= max_space_objects)
+			if (sdb[i].structure.type && sdb[i].object == x)
 				return i;
 	}
 
-	return 0;
+	for (i = MIN_SPACE_OBJECTS; i <= max_space_objects; ++i) {
+		if (sdb[i].structure.type) 
+			if (sdb[i].object == x)
+				break;
+	}
+
+	if (i > max_space_objects)
+		return 0;
+
+	if (x >= sdb_cache_size) {
+		int size = (x < db_top) ? db_top : x + 1;
+		int *cache = realloc(sdb_cache, size * sizeof(int));
+		if (cache == NULL)
+			return i;
+		memset(cache + sdb_cache_size, 0, (size - sdb_cache_size) * sizeof(int));
+		sdb_cache = cache;
+		sdb_cache_size = size;
+	}
+	sdb_cache[x] = i;
+
+	return i;
 }
 // Returns 1 if both are within 0.001 of the same IFF frequency
 int sdb2friendly(int n1, int n2)
