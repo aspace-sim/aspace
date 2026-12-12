@@ -994,6 +994,7 @@ void up_sensor_list (void)
 {
 	register int object, i;
 	register int contacts = 0;
+	int changed = 0;
 	double x, y, z, level, limit = PARSEC * 100.0;
 
 	for (object = MIN_SPACE_OBJECTS ; object <= max_space_objects ; ++object)
@@ -1031,7 +1032,19 @@ void up_sensor_list (void)
 			}
 		}
 
-	if (contacts != sdb[n].sensor.contacts) {
+	/* The contact numbers in slist.num go with the objects in slist.sdb
+	 * by position, so the list can only be refreshed in place when it
+	 * holds exactly the same objects as before. */
+	if (contacts != sdb[n].sensor.contacts)
+		changed = 1;
+	else
+		for (i = 0 ; i < contacts ; ++i)
+			if (sdb[n].slist.sdb[i] != temp_sdb[i]) {
+				changed = 1;
+				break;
+			}
+
+	if (changed) {
 		up_sensor_message(contacts);
 	} else
 		for (i = 0 ; i < sdb[n].sensor.contacts ; ++i) {
