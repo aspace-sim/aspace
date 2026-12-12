@@ -263,6 +263,8 @@ typedef char array_t[MAX_LIST][MAX_NAME + 1];
 #define SENSOR_LIST_ATTR_NAME "SENSOR_LIST"
 #define SENSOR_LIST_DATA_NUMBER 3
 #define MAX_SENSOR_CONTACTS 30
+/* How much stronger a new signal has to be to push an existing contact off a full contact list */
+#define SENSOR_KEEP_BIAS 2.0
 
 #define SHIELD_ATTR_NAME "SHIELD"
 #define SHIELD_DATA_NUMBER 16

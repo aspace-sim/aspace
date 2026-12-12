@@ -992,10 +992,11 @@ void up_sensor_message (int contacts)
 
 void up_sensor_list (void)
 {
-	register int object, i;
+	register int object, i, j;
 	register int contacts = 0;
 	int changed = 0;
-	double x, y, z, level, limit = PARSEC * 100.0;
+	double x, y, z, level, score, limit = PARSEC * 100.0;
+	double temp_score[MAX_SENSOR_CONTACTS];
 
 	for (object = MIN_SPACE_OBJECTS ; object <= max_space_objects ; ++object)
 		if (sdb[n].location == sdb[object].location &&
@@ -1024,12 +1025,37 @@ void up_sensor_list (void)
 					level *= sdb[object].cloak.level;
 			if (level < 0.01)
 				continue;
-			temp_sdb[contacts] = object;
-			temp_lev[contacts] = level;
-			++contacts;
-			if (contacts == MAX_SENSOR_CONTACTS) {
-				break;
+			/* When more objects are in range than the contact list can
+			 * hold, keep the strongest signals instead of whichever have
+			 * the lowest sdb numbers. Objects already on the list count
+			 * for more, so that a contact isn't dropped and picked up
+			 * again (losing locks each time) every time its signal
+			 * wavers around the cutoff. */
+			score = level;
+			for (i = 0 ; i < sdb[n].sensor.contacts ; ++i)
+				if (sdb[n].slist.sdb[i] == object) {
+					score *= SENSOR_KEEP_BIAS;
+					break;
+				}
+			if (contacts < MAX_SENSOR_CONTACTS) {
+				i = contacts++;
+			} else {
+				i = 0;
+				for (j = 1 ; j < contacts ; ++j)
+					if (temp_score[j] < temp_score[i])
+						i = j;
+				if (score <= temp_score[i])
+					continue;
+				/* Close the gap so the list stays in sdb order */
+				for ( ; i < contacts - 1 ; ++i) {
+					temp_sdb[i] = temp_sdb[i + 1];
+					temp_lev[i] = temp_lev[i + 1];
+					temp_score[i] = temp_score[i + 1];
+				}
 			}
+			temp_sdb[i] = object;
+			temp_lev[i] = level;
+			temp_score[i] = score;
 		}
 
 	/* The contact numbers in slist.num go with the objects in slist.sdb
