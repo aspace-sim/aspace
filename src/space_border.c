@@ -7,6 +7,11 @@
 
 /* New functions for dealing with the new border system */
 
+/* The highest border number that has been used. Border numbers are picked
+ * by whoever adds the border and can have gaps in them, so anything that
+ * walks all the borders has to go up to this, not to the number of borders. */
+static int border_max_id = 0;
+
 void free_borderinfo(void *ptr) {
   space_border *border = (space_border *) ptr;
   mush_free(border->name, "spaceborder_name");
@@ -32,6 +37,8 @@ void addNewBorder(dbref executor, int border_number, const char* name, int space
 	newBorder->z = z;
 	
 	if( im_insert(border_map, border_number, newBorder )) {
+		if (border_number > border_max_id)
+			border_max_id = border_number;
 		safe_str("New Border Created.", buff, bp);
     write_spacelog(executor, executor, tprintf("Border added: %s", newBorder->name));
 		int i = 0;
@@ -92,12 +99,15 @@ void list_borders(char *buff, char **bp)
 	int first = 0;
 	int index = 0;
         	
-  for (index = 1; index <= im_count(border_map); index++) {
+  for (index = 1; index <= border_max_id; index++) {
+		space_border *sbi = im_find(border_map, index);
+		if (sbi == NULL)
+			continue;
 		if (first) {
 			safe_str("~", buff, bp);
 		}
 		
-		safe_str(border_line_bot(index, im_find(border_map, index)), buff, bp);
+		safe_str(border_line_bot(index, sbi), buff, bp);
 		++first;
         }
 }
@@ -250,7 +260,7 @@ void up_empire (int x)
   double best_empire = 0;
   
   // This needs to be <= because we don't start at 0.
-  for (i = 1 ; i <= im_count(border_map); ++i) {
+  for (i = 1 ; i <= border_max_id; ++i) {
     border = im_find(border_map, i);
     if (border) { 
     
